@@ -163,7 +163,7 @@ cat(sprintf("Probabilità di chiudere in utile (>20$): %.1f%%\n", prob_earn))
 cat(sprintf("Probabilità di stop loss: %.1f%%\n", prob_stoploss))
 par(mfrow = c(1,2))
 hist(ST, breaks = 80, prob = TRUE, col = "lightblue", border = "white",
-     xlim = c(80, 800), main = "Distribuzione Prezzi Futuri a 1 Anno (Merton)",
+     xlim = c(80, 800), main = "Distribuzione Prezzi Futuri a 1 Anno (Apple)",
      xlab = "Prezzo Finale ($)", ylab = "Densità")
 abline(v = S0, col = "black", lwd = 2, lty = 2)
 abline(v = mediana_ST, col = "darkgreen", lwd = 2)
@@ -173,3 +173,60 @@ abline(v = media_ST, col = "red", lwd = 2)
 matplot(0:n_steps, matrice_S[, 1:50], type = "l", lty = 1, col = rainbow(20, alpha = 0.6),
         xlab = "Giorni", ylab = "Prezzo Sottostante (€)",
         main = "Simulazione Merton Jump-Diffusion")
+#PROVA PREZZI AMAZON
+getSymbols("AMZN", from = "2020-01-01", to = "2025-11-01", auto.assign = TRUE)
+prezzi_amzn = as.numeric(Cl(AMZN))
+ret_amz = diff(log(prezzi_amzn))
+soglia_amzn = 3 * sd(ret_amz)
+is_jump_amzn = abs(ret_amz - mean(ret_amz)) > soglia_amzn
+
+ret_norm_amz = ret[!is_jump_amzn]
+ret_jump_amz = ret[is_jump_amzn]
+
+sigma_stima_amz = sd(ret_norm_amz)/sqrt(dt)
+mu_cont_amz = mean(ret_norm_amz)/dt + 0.5 * sigma_stima_amz^2
+
+lambda_stima_amz = sum(is_jump_amzn)/(length(ret_amz)*dt)
+mu_J_stima_amz = mean(ret_jump_amz)
+sigma_J_stima_amz = sd(ret_jump_amz)
+
+k_stima_amz = exp(mu_J_stima_amz + 0.5*sigma_J_stima_amz^2)-1
+mu_stima_amz = mu_cont_amz + lambda_stima_amz*k_stima_amz
+
+cat(sprintf("mu (rendimento atteso annuo): %.2f%%\n", mu_stima_amz * 100))
+cat(sprintf("sigma (volatilità continua):  %.2f%%\n", sigma_stima_amz * 100))
+cat(sprintf("lambda (salti per anno):      %.2f\n",   lambda_stima_amz))
+cat(sprintf("mu_J (ampiezza media salto):  %.2f%%\n", mu_J_stima_amz * 100))
+cat(sprintf("sigma_J (volatilità salto):   %.2f%%\n", sigma_J_stima_amz * 100))
+
+S0_amz = tail(prezzi_amzn, 1)
+
+matrice_S_amz = simula_merton(S0 = S0_amz, mu = mu_stima_amz, sigma = sigma_stima_amz, lambda = lambda_stima_amz, mu_J = mu_J_stima_amz, sigma_J = sigma_J_stima_amz, seed = 42)
+
+ST_amz= matrice_S_amz[n_steps +1, ]
+media_ST_amz = mean(ST_amz)
+teorico_ST_amz = S0_amz * exp(mu_stima_amz * 1)
+mediana_ST_amz = median(ST_amz)
+ic_90_amz = quantile(ST_amz, probs = c(0.05, 0.95))
+
+prob_earn_amz = mean(ST_amz > S0_amz) * 100
+stop_loss_amz = S0_amz*0.80
+min_amz = apply(matrice_S_amz, 2, min)
+prob_stoploss_amz = mean(min_amz <= stop_loss_amz) * 100
+cat(sprintf("Prezzo Iniziale (S0):          %.2f $\n", S0_amz))
+cat(sprintf("Media Simulata (mean ST):      %.2f $\n", media_ST_amz))
+cat(sprintf("Mediana Simulata (50° perc.):  %.2f $  <-- Scenario centrale reale\n", mediana_ST_amz))
+cat(sprintf("Intervallo di confidenza 90%%:  [%.2f $  -  %.2f €]\n", ic_90_amz[1], ic_90_amz[2]))
+cat(sprintf("rendimento atteso %1f%%\n", teorico_ST_amz))
+cat("---------------------------------------------\n")
+cat(sprintf("Probabilità di chiudere in utile (>20$): %.1f%%\n", prob_earn_amz))
+cat(sprintf("Probabilità di stop loss: %.1f%%\n", prob_stoploss_amz))
+par(mfrow = c(1,2))
+hist(ST_amz, breaks = 80, prob = TRUE, col = "lightblue", border = "white",
+     xlim = c(80, 800), main = "Distribuzione Prezzi Futuri a 1 Anno (Amazon)",
+     xlab = "Prezzo Finale ($)", ylab = "Densità")
+abline(v = S0_amz, col = "black", lwd = 2, lty = 2)
+abline(v = mediana_ST_amz, col = "darkgreen", lwd = 2)
+abline(v = media_ST_amz, col = "red", lwd = 2)
+prob_real_amz = mean(ST_amz > 251.83)*100
+print(prob_real_amz)
