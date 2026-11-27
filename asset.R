@@ -111,7 +111,9 @@ simula_merton <- function(S0 = 100,
 
 getSymbols("AAPL", from = "2020-01-01", to = "2025-11-01", auto.assign = TRUE)
 prezzi = as.numeric(Cl(AAPL))
-
+n_sim = 50000
+n_steps = 252
+dt = T_years / n_steps
 #calcolo rendimenti logaritmici
 ret = diff(log(prezzi))
 dt = 1/252
@@ -143,17 +145,31 @@ matrice_S = simula_merton(S0 = S0, mu = mu_stima, sigma = sigma_stima, lambda = 
 
 ST = matrice_S[n_steps +1, ]
 media_ST = mean(ST)
-teorico_ST = S0 * exp(mu * T_years)
+teorico_ST = S0 * exp(mu_stima * 1)
 mediana_ST = median(ST)
 ic_90 = quantile(ST, probs = c(0.05, 0.95))
 
 prob_earn = mean(ST > S0) * 100
-stop_loss = S0 -20
-min = apply(S, 2, min)
+stop_loss = S0*0.80
+min = apply(matrice_S, 2, min)
 prob_stoploss = mean(min <= stop_loss) * 100
-cat(sprintf("Prezzo Iniziale (S0):          %.2f €\n", S0))
-cat(sprintf("Media Simulata (mean ST):      %.2f €\n", media_ST))
-cat(sprintf("Mediana Simulata (50° perc.):  %.2f €  <-- Scenario centrale reale\n", mediana_ST))
-cat(sprintf("Intervallo di confidenza 90%%:  [%.2f €  -  %.2f €]\n", ic_90[1], ic_90[2]))
+cat(sprintf("Prezzo Iniziale (S0):          %.2f $\n", S0))
+cat(sprintf("Media Simulata (mean ST):      %.2f $\n", media_ST))
+cat(sprintf("Mediana Simulata (50° perc.):  %.2f $  <-- Scenario centrale reale\n", mediana_ST))
+cat(sprintf("Intervallo di confidenza 90%%:  [%.2f $  -  %.2f €]\n", ic_90[1], ic_90[2]))
+cat(sprintf("rendimento atteso %1f%%\n", teorico_ST))
 cat("---------------------------------------------\n")
-cat(sprintf("Probabilità di chiudere in utile (>100€): %.1f%%\n", prob_earn))
+cat(sprintf("Probabilità di chiudere in utile (>20$): %.1f%%\n", prob_earn))
+cat(sprintf("Probabilità di stop loss: %.1f%%\n", prob_stoploss))
+par(mfrow = c(1,2))
+hist(ST, breaks = 80, prob = TRUE, col = "lightblue", border = "white",
+     xlim = c(80, 800), main = "Distribuzione Prezzi Futuri a 1 Anno (Merton)",
+     xlab = "Prezzo Finale ($)", ylab = "Densità")
+abline(v = S0, col = "black", lwd = 2, lty = 2)
+abline(v = mediana_ST, col = "darkgreen", lwd = 2)
+abline(v = media_ST, col = "red", lwd = 2)
+#legend("topright", legend = c("Prezzo Oggi (S0)", "Mediana", "Media"),
+#       col = c("black", "darkgreen", "red"), lwd = 2, lty = c(2, 1, 1))
+matplot(0:n_steps, matrice_S[, 1:50], type = "l", lty = 1, col = rainbow(20, alpha = 0.6),
+        xlab = "Giorni", ylab = "Prezzo Sottostante (€)",
+        main = "Simulazione Merton Jump-Diffusion")
